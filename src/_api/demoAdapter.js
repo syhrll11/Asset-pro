@@ -33,9 +33,9 @@ const demoAccounts = [
 
 const demoData = {
   assets: [
-    { id_asets: 1, kd_gudang: "GD01", name_asets: "Laptop Lenovo", spec: "Core i5, 8GB RAM, 512GB SSD", tipe_aset: "Elektronik", harga: 10000000, serial_number: "DEMO-LEN-001", inout_aset: "in", tanggal_perolehan: "2023-05-10", id_kat_aset: 1, id_user: 1 },
+    { id_asets: 1, kd_gudang: "GD01", name_asets: "Laptop Lenovo", spec: "Core i5, 8GB RAM, 512GB SSD", tipe_aset: "Elektronik", harga: 10000000, serial_number: "DEMO-LEN-001", inout_aset: "out", tanggal_perolehan: "2023-05-10", id_kat_aset: 1, id_user: 1 },
     { id_asets: 2, kd_gudang: "GD02", name_asets: "Meja Kantor", spec: "Kayu jati, ukuran 120x60 cm", tipe_aset: "Furniture", harga: 1500000, serial_number: "DEMO-FUR-002", inout_aset: "in", tanggal_perolehan: "2022-08-15", id_kat_aset: 2, id_user: 2 },
-    { id_asets: 3, kd_gudang: "GD03", name_asets: "Mobil Pickup", spec: "Kendaraan operasional", tipe_aset: "Kendaraan", harga: 135000000, serial_number: "DEMO-VEH-003", inout_aset: "out", tanggal_perolehan: "2021-12-01", id_kat_aset: 3, id_user: 3 },
+    { id_asets: 3, kd_gudang: "GD03", name_asets: "Mobil Pickup", spec: "Kendaraan operasional", tipe_aset: "Kendaraan", harga: 135000000, serial_number: "DEMO-VEH-003", inout_aset: "in", tanggal_perolehan: "2021-12-01", id_kat_aset: 3, id_user: 3 },
     { id_asets: 4, kd_gudang: "GD01", name_asets: "Printer Epson", spec: "Ink Tank", tipe_aset: "Elektronik", harga: 2300000, serial_number: "DEMO-PRT-004", inout_aset: "service", tanggal_perolehan: "2023-01-20", id_kat_aset: 1, id_user: 1 },
     { id_asets: 5, kd_gudang: "GD05", name_asets: "Lemari Arsip", spec: "Besi, 4 rak", tipe_aset: "Furniture", harga: 2000000, serial_number: "DEMO-LEM-005", inout_aset: "in", tanggal_perolehan: "2024-03-11", id_kat_aset: 2, id_user: 2 },
   ],
@@ -98,7 +98,15 @@ const collections = {
   "/aset-out": ["transactions", "id_trx"],
 };
 
-const getRequestData = (config) => {
+const readFileAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+const getRequestData = async (config) => {
   if (!config.data) return {};
   if (typeof config.data === "string") {
     try {
@@ -108,7 +116,13 @@ const getRequestData = (config) => {
     }
   }
   if (config.data instanceof FormData) {
-    return Object.fromEntries(config.data.entries());
+    const payload = {};
+    for (const [key, value] of config.data.entries()) {
+      payload[key] = typeof File !== "undefined" && value instanceof File
+        ? await readFileAsDataUrl(value)
+        : value;
+    }
+    return payload;
   }
   return config.data;
 };
@@ -126,7 +140,7 @@ export const demoAdapter = async (config) => {
   const url = new URL(config.url, baseURL);
   const path = url.pathname.replace(/\/api\/?/, "/").replace(/\/+$/, "") || "/";
   const method = (config.method || "get").toLowerCase();
-  const payload = getRequestData(config);
+  const payload = await getRequestData(config);
   let data;
 
   if (path === "/login" && method === "post") {
@@ -147,13 +161,37 @@ export const demoAdapter = async (config) => {
     }
 
     const [stateKey, idKey] = collection;
-    const rows = demoData[stateKey];
+    const rows = match[1] === "/aset-in" && method === "get"
+      ? demoData.assets
+        .filter((asset) => asset.inout_aset === "in")
+        .map((asset) => ({
+          ...asset,
+          gudang: demoData.warehouses.find((warehouse) => warehouse.kd_gudang === asset.kd_gudang),
+          kategori: demoData.categories.find((category) => category.id_kat_aset === asset.id_kat_aset),
+        }))
+      : demoData[stateKey];
     const id = match[2];
 
     if (method === "get") {
       if (!id) {
         const result = match[1] === "/aset-out"
-          ? rows.filter((item) => item.trx_status === (url.searchParams.get("status") || "out"))
+          ? rows
+            .filter((item) =>
+              item.trx_status.toLowerCase() === (url.searchParams.get("status") || "out").toLowerCase()
+              && !item.tanggal_kembali
+            )
+            .map((item) => {
+              const asset = demoData.assets.find((row) => String(row.id_asets) === String(item.id_asets));
+              const borrower = demoData.borrowers.find((row) => String(row.id_peminjam) === String(item.id_peminjam));
+              return {
+                ...item,
+                name_asets: asset?.name_asets || item.name_asset,
+                tipe_asset: asset?.tipe_aset || item.tipe_asset,
+                serial_number: asset?.serial_number || item.serial_number,
+                nik_karyawan: borrower?.nik_karyawan,
+                nama_karyawan: borrower?.nama_karyawan,
+              };
+            })
           : rows;
         data = ["/users", "/peminjam"].includes(match[1]) ? { data: result } : result;
       } else {
@@ -169,13 +207,26 @@ export const demoAdapter = async (config) => {
         if (!transaction) throw createError("Transaksi demo tidak ditemukan.", config, 404);
         transaction.trx_status = "in";
         transaction.tanggal_kembali = new Date().toISOString();
+        const asset = demoData.assets.find((item) => String(item.id_asets) === String(transaction.id_asets));
+        if (asset) asset.inout_aset = "in";
         data = { message: "Pengembalian simulasi berhasil.", data: transaction };
       } else {
         const newRow = {
           ...payload,
+          ...(match[1] === "/aset-in"
+            ? {
+                tanggal_keluar: new Date(
+                  Date.now() - new Date().getTimezoneOffset() * 60000
+                ).toISOString().slice(0, 19).replace("T", " "),
+              }
+            : {}),
           [idKey]: Math.max(0, ...rows.map((item) => Number(item[idKey]) || 0)) + 1,
         };
         rows.push(newRow);
+        if (match[1] === "/aset-in") {
+          const asset = demoData.assets.find((item) => String(item.id_asets) === String(payload.id_asets));
+          if (asset) asset.inout_aset = payload.trx_status;
+        }
         data = { message: "Data simulasi berhasil ditambahkan.", data: newRow };
       }
     } else if (method === "post" && id && payload._method === "PUT") {

@@ -31,8 +31,9 @@ export default function PegawaiCreate() {
       user = null;
     }
 
-    if (!isLoggedIn || !user || user.role !== "admin") {
-      alert("Akses ditolak. Halaman ini hanya untuk administrator.");
+    const role = String(user?.role || "").toLowerCase();
+    if (!isLoggedIn || !["admin", "manager"].includes(role)) {
+      alert("Akses ditolak. Halaman ini hanya untuk Manager atau Administrator.");
       navigate("/dashboard");
     }
   }, [navigate]);

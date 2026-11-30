@@ -1,12 +1,12 @@
 import API from "../_api"; // axios instance dengan baseURL
 
 export const getPegawai = async () => {
-  // Bebas akses tanpa token
+  // Requires manager or admin authorization.
   const { data } = await API.get("/users");
   return data.data;
 };
 
-// Akses khusus untuk admin (perlu token)
+// Requires manager or admin authorization.
 export const getPegawaiById = async (id) => {
   const token = localStorage.getItem("authToken");
   const { data } = await API.get(`/users/${id}`, {

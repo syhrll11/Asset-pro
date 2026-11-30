@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getAsetMasuk } from "../../../_services/asetMasuk";
 import { getPeminjam } from "../../../_services/peminjam";
+import { fetchKategoriAset } from "../../../_services/asetService";
 import Select from "react-select";
 import { createTrxAsetIn } from "../../../_services/trxAset";
 import {
@@ -11,8 +12,9 @@ import {
 
 export default function AsetMasuk() {
   const [asets, setAsets] = useState([]);
+  const [kategoriOptions, setKategoriOptions] = useState([]);
   const [peminjamOptions, setPeminjamOptions] = useState([]);
-  const [selectedTipe, setSelectedTipe] = useState("");
+  const [selectedKategori, setSelectedKategori] = useState("");
   const [searchSerial, setSearchSerial] = useState("");
   const [selectedAset, setSelectedAset] = useState(null);
   const [selectedPeminjam, setSelectedPeminjam] = useState(null);
@@ -35,7 +37,12 @@ export default function AsetMasuk() {
   useEffect(() => {
     fetchAset();
     fetchPeminjam();
+    fetchKategori();
   }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedKategori, searchSerial]);
 
   const fetchAset = async () => {
     try {
@@ -62,15 +69,25 @@ export default function AsetMasuk() {
     }
   };
 
+  const fetchKategori = async () => {
+    try {
+      const data = await fetchKategoriAset();
+      setKategoriOptions(Array.isArray(data) ? data : (data?.data || []));
+    } catch (error) {
+      console.error("Gagal mengambil kategori aset:", error);
+    }
+  };
+
   const filteredAsets = asets.filter((item) => {
-    const matchesTipe = selectedTipe ? item.tipe_aset === selectedTipe : true;
-    const matchesSerial = item.serial_number
+    const matchesKategori = selectedKategori
+      ? String(item.id_kat_aset ?? item.kategori?.id_kat_aset) === selectedKategori
+      : true;
+    const matchesSerial = (item.serial_number || "")
       .toLowerCase()
       .includes(searchSerial.toLowerCase());
-    return matchesTipe && matchesSerial;
+    return matchesKategori && matchesSerial;
   });
 
-  const uniqueTypes = [...new Set(asets.map((item) => item.tipe_aset))];
   const totalPages = Math.ceil(filteredAsets.length / itemsPerPage);
   const startIdx = (currentPage - 1) * itemsPerPage;
   const currentData = filteredAsets.slice(startIdx, startIdx + itemsPerPage);
@@ -98,7 +115,7 @@ export default function AsetMasuk() {
     }
 
     const payload = {
-      kd_cabang: selectedAset.kd_gudang || "GD01",
+      kd_cabang: selectedAset.gudang?.kd_gudang || selectedAset.kd_gudang,
       name_asset: selectedAset.name_asets || selectedAset.nama_aset,
       tipe_asset: selectedAset.tipe_aset || selectedAset.tipe || "Umum",
       serial_number: selectedAset.serial_number || "-",
@@ -160,15 +177,28 @@ export default function AsetMasuk() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-          <div className="w-48">
-            <Select
-              options={[{ value: "", label: "Semua Tipe Aset" }, ...uniqueTypes.map((tipe) => ({ value: tipe, label: tipe }))]}
-              value={selectedTipe ? { value: selectedTipe, label: selectedTipe } : { value: "", label: "Semua Tipe Aset" }}
-              onChange={(selected) => setSelectedTipe(selected.value)}
-              placeholder="Pilih Tipe Aset"
-              styles={customSelectStyles}
-            />
-          </div>
+          {isAdmin && (
+            <div className="w-48">
+              <Select
+                options={[
+                  { value: "", label: "Semua Kategori Aset" },
+                  ...kategoriOptions.map((kategori) => ({
+                    value: String(kategori.id_kat_aset),
+                    label: kategori.kat_aset,
+                  })),
+                ]}
+                value={selectedKategori
+                  ? {
+                      value: selectedKategori,
+                      label: kategoriOptions.find((kategori) => String(kategori.id_kat_aset) === selectedKategori)?.kat_aset || "Kategori Aset",
+                    }
+                  : { value: "", label: "Semua Kategori Aset" }}
+                onChange={(selected) => setSelectedKategori(selected?.value || "")}
+                aria-label="Filter kategori aset"
+                styles={customSelectStyles}
+              />
+            </div>
+          )}
 
           <div className="relative flex-1 sm:w-56">
             <HiOutlineMagnifyingGlass className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -219,7 +249,7 @@ export default function AsetMasuk() {
                       {item.serial_number}
                     </td>
                     <td className="py-3 px-4 font-mono text-blue-600 font-semibold">
-                      {item.kd_gudang}
+                      {item.gudang?.kd_gudang || item.kd_gudang}
                     </td>
                     <td className="py-3 px-4 text-slate-500">
                       {item.tanggal_perolehan}

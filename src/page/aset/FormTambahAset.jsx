@@ -19,6 +19,7 @@ const FormTambahAset = ({ onCancel, onSubmit, currentUserId, defaultData }) => {
 
   const [formData, setFormData] = useState({
     name_asets: "",
+    tipe_aset: "",
     tanggal_perolehan: "",
     kd_gudang: "",
     id_kat_aset: "",
@@ -76,6 +77,7 @@ const FormTambahAset = ({ onCancel, onSubmit, currentUserId, defaultData }) => {
 
       setFormData({
         name_asets: defaultData.name_asets || defaultData.nama_aset || "",
+        tipe_aset: defaultData.tipe_aset || "",
         tanggal_perolehan: defaultData.tanggal_perolehan || defaultData.tanggal || "",
         kd_gudang: defaultData.kd_gudang || defaultData.kode_gudang || "",
         id_kat_aset: (defaultData.id_kat_aset !== undefined && defaultData.id_kat_aset !== null) ? defaultData.id_kat_aset.toString() : "",
@@ -166,8 +168,8 @@ const FormTambahAset = ({ onCancel, onSubmit, currentUserId, defaultData }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.id_kat_aset || !formData.kd_gudang || !formData.inout_aset) {
-      alert("Kategori, Gudang, dan Status Aset wajib dipilih!");
+    if (!formData.id_kat_aset || !formData.kd_gudang || !formData.inout_aset || !formData.tipe_aset.trim()) {
+      alert("Tipe, kategori, gudang, dan status aset wajib diisi!");
       return;
     }
 
@@ -220,6 +222,7 @@ const FormTambahAset = ({ onCancel, onSubmit, currentUserId, defaultData }) => {
   const resetForm = () => {
     setFormData({
       name_asets: "",
+      tipe_aset: "",
       tanggal_perolehan: "",
       kd_gudang: "",
       id_kat_aset: "",
@@ -271,6 +274,22 @@ const FormTambahAset = ({ onCancel, onSubmit, currentUserId, defaultData }) => {
                 onChange={handleChange}
                 required
                 placeholder="Contoh: Laptop ThinkPad T14"
+                className="w-full px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Tipe Aset <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                name="tipe_aset"
+                value={formData.tipe_aset}
+                onChange={handleChange}
+                required
+                maxLength={50}
+                placeholder="Contoh: Laptop"
                 className="w-full px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20"
               />
             </div>

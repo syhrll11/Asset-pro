@@ -15,6 +15,9 @@ import {
 const Sidebar = ({ isOpen = true, onNavigate }) => {
   const location = useLocation();
   const currentPath = location.pathname.toLowerCase();
+  const canManageEmployees = ['admin', 'manager'].includes(
+    (localStorage.getItem('role') || '').toLowerCase()
+  );
 
   const menuItems = [
     { name: 'Dashboard', icon: HiOutlineSquares2X2, path: '/dashboard' },
@@ -79,7 +82,9 @@ const Sidebar = ({ isOpen = true, onNavigate }) => {
       {/* Nav Menu Items */}
       <div className="flex-1 overflow-y-auto px-3.5 py-4">
         <div className="space-y-0.5">
-          {menuItems.map((item) => renderLink(item))}
+          {menuItems
+            .filter((item) => item.path !== '/pegawai' || canManageEmployees)
+            .map((item) => renderLink(item))}
         </div>
 
         <div className="mt-6 mb-2 px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">

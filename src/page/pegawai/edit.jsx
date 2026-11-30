@@ -16,7 +16,6 @@ export default function PegawaiEdit() {
     nama_karyawan: '',
     email_karyawan: '',
     role: '',
-    password_user: '',
     id_gudang: ''
   });
 
@@ -24,11 +23,25 @@ export default function PegawaiEdit() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    const role = (localStorage.getItem("role") || "").toLowerCase();
+    if (!["admin", "manager"].includes(role)) {
+      alert("Akses ditolak. Halaman ini hanya untuk Manager atau Administrator.");
+      navigate("/dashboard");
+      setLoading(false);
+      return;
+    }
+
     const fetchPegawai = async () => {
       try {
         const data = await getPegawaiById(id);
         const finalData = Array.isArray(data) ? data[0] : data;
-        setForm(finalData);
+        setForm({
+          nik_user: finalData.nik_user ?? '',
+          nama_karyawan: finalData.nama_karyawan ?? '',
+          email_karyawan: finalData.email_karyawan ?? '',
+          role: finalData.role ?? '',
+          id_gudang: finalData.id_gudang ?? '',
+        });
       } catch {
         alert('Gagal mengambil data pegawai!');
       } finally {
@@ -37,7 +50,7 @@ export default function PegawaiEdit() {
     };
 
     fetchPegawai();
-  }, [id]);
+  }, [id, navigate]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -49,8 +62,13 @@ export default function PegawaiEdit() {
     try {
       await updatePegawai(id, form);
       navigate('/pegawai');
-    } catch {
-      alert('Gagal mengupdate data pegawai!');
+    } catch (error) {
+      const validationErrors = Object.values(error.response?.data?.errors || {}).flat();
+      alert(
+        validationErrors.join('\n')
+          || error.response?.data?.message
+          || 'Gagal mengupdate data pegawai!'
+      );
       setSubmitting(false);
     }
   };

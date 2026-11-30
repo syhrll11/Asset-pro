@@ -217,7 +217,7 @@ export default function AsetKeluar() {
                         {item.nama_karyawan}
                       </td>
                       <td className="py-3 px-4 text-slate-500">
-                        {item.tanggal_keluar?.split("T")[0] || item.tanggal_keluar}
+                        {item.tanggal_keluar?.replace(" ", "T").split("T")[0] || "-"}
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         {isAdmin ? (

@@ -20,6 +20,17 @@ export const fetchAsets = async (kategoriMap = {}) => {
     else if (rawStatus === "service") displayStatus = "Service";
     else if (rawStatus === "bap") displayStatus = "BAP";
 
+    let gambar = it.cover_photo_url || null;
+    if (!gambar && it.cover_photo) {
+      if (/^(data:|blob:|https?:\/\/)/i.test(it.cover_photo)) {
+        gambar = it.cover_photo;
+      } else {
+        const apiUrl = new URL(import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api");
+        const photoPath = String(it.cover_photo).replace(/^\/+/, "").replace(/^storage\//, "");
+        gambar = new URL(`/storage/${photoPath}`, apiUrl.origin).href;
+      }
+    }
+
     return {
       ...it,
       id: it.id_asets,
@@ -28,7 +39,8 @@ export const fetchAsets = async (kategoriMap = {}) => {
       name_asets: it.name_asets,
       kode_gudang: it.kd_gudang,
       kd_gudang: it.kd_gudang,
-      tipe: kategoriMap[it.id_kat_aset] || "-",
+      tipe: it.tipe_aset || "-",
+      kategori: kategoriMap[it.id_kat_aset] || "-",
       serial_number: it.serial_number || "",
       harga: it.harga,
       status: displayStatus,
@@ -39,9 +51,7 @@ export const fetchAsets = async (kategoriMap = {}) => {
       spec: it.spec || "",
       id_user: it.id_user || 1,
       id_kat_aset: it.id_kat_aset,
-      gambar: it.cover_photo
-        ? `${(import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api").replace("/api", "")}/storage/${it.cover_photo}`
-        : null,
+      gambar,
     };
   });
 };
