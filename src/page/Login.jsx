@@ -29,13 +29,12 @@ const Login = () => {
     setError('');
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleLogin = async (credentials) => {
     setError('');
     setIsLoading(true);
 
     try {
-      const { data } = await API.post('/login', { email_karyawan, password_user });
+      const { data } = await API.post('/login', credentials);
 
       if (!data.token) {
         throw new Error(data.message || 'Login gagal, periksa kredensial Anda');
@@ -54,6 +53,18 @@ const Login = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    handleLogin({ email_karyawan, password_user });
+  };
+
+  const handleDemoLogin = () => {
+    handleLogin({
+      email_karyawan: demoAccounts[0].email,
+      password_user: 'demo1234',
+    });
   };
 
   return (
@@ -155,6 +166,14 @@ const Login = () => {
 
           {isDemoMode && (
             <div className="mt-5 rounded-lg border border-blue-100 bg-blue-50/70 p-3">
+              <button
+                type="button"
+                onClick={handleDemoLogin}
+                disabled={isLoading}
+                className="w-full min-h-11 rounded-md bg-blue-100 px-3 py-2 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-200 disabled:opacity-70"
+              >
+                {isLoading ? 'Memverifikasi...' : 'Login Demo'}
+              </button>
               <p className="text-xs font-semibold text-slate-700">Pilih akun demo untuk mengisi login</p>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {demoAccounts.map((account) => (
